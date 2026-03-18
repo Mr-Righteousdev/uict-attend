@@ -364,6 +364,17 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-xs font-medium text-gray-500 dark:text-neutral-400 mb-1">Course Unit</label>
+                    <select wire:model.live="thresholdCourseUnit"
+                            {{ !$filterAcademicYear || !$filterSemester ? 'disabled' : '' }}
+                            class="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white dark:bg-neutral-900 dark:border-neutral-700 dark:text-white focus:ring-2 focus:ring-blue-500 disabled:opacity-50">
+                        <option value="">All Units</option>
+                        @foreach($programmes->flatMap->courseUnits->sortBy('name') as $unit)
+                            <option value="{{ $unit->id }}">{{ $unit->name }} ({{ $unit->code }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
                     <label class="block text-xs font-medium text-gray-500 dark:text-neutral-400 mb-1">From Date</label>
                     <input wire:model.live="thresholdDateFrom" type="date"
                            class="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white dark:bg-neutral-900 dark:border-neutral-700 dark:text-white focus:ring-2 focus:ring-blue-500" />

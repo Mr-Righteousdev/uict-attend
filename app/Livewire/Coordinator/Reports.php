@@ -12,6 +12,9 @@
 
 namespace App\Livewire\Coordinator;
 
+use App\Exports\CoordinatorStudentExport;
+use App\Exports\SessionHistoryExport;
+use App\Helpers\Settings;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\CourseUnit;
@@ -20,6 +23,7 @@ use App\Models\LectureSession;
 use App\Models\Semester;
 use App\Models\Student;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -33,15 +37,21 @@ class Reports extends Component
 
     // ── Shared filters ────────────────────────────────────────────
     public ?int $filterAcademicYear = null;
-    public ?int $filterSemester     = null;
-    public ?int $filterCourseUnit   = null;
+
+    public ?int $filterSemester = null;
+
+    public ?int $filterCourseUnit = null;
 
     // ── Tab 2: Student attendance filters ─────────────────────────
-    public string $studentSearch      = '';
-    public int    $thresholdPercent   = 75;
+    public string $studentSearch = '';
+
+    public int $thresholdPercent = 75;
+
     public string $thresholdDirection = 'below'; // 'below' | 'above'
-    public string $dateFrom           = '';
-    public string $dateTo             = '';
+
+    public string $dateFrom = '';
+
+    public string $dateTo = '';
 
     // ── Dependent dropdown ────────────────────────────────────────
     public array $availableSemesters = [];
@@ -49,10 +59,10 @@ class Reports extends Component
     public function mount(): void
     {
         $activeYear = AcademicYear::where('is_active', true)->first();
-        $activeSem  = Semester::where('is_active', true)->first();
+        $activeSem = Semester::where('is_active', true)->first();
 
         $this->filterAcademicYear = $activeYear?->id;
-        $this->filterSemester     = $activeSem?->id;
+        $this->filterSemester = $activeSem?->id;
 
         if ($activeYear) {
             $this->availableSemesters = Semester::where('academic_year_id', $activeYear->id)
@@ -62,7 +72,7 @@ class Reports extends Component
 
     public function updatedFilterAcademicYear(): void
     {
-        $this->filterSemester   = null;
+        $this->filterSemester = null;
         $this->filterCourseUnit = null;
         $this->resetPage();
 
@@ -78,10 +88,25 @@ class Reports extends Component
         $this->resetPage();
     }
 
-    public function updatedFilterCourseUnit(): void { $this->resetPage(); }
-    public function updatedStudentSearch(): void { $this->resetPage(); }
-    public function updatedThresholdPercent(): void { $this->resetPage(); }
-    public function updatedThresholdDirection(): void { $this->resetPage(); }
+    public function updatedFilterCourseUnit(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStudentSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedThresholdPercent(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedThresholdDirection(): void
+    {
+        $this->resetPage();
+    }
 
     public function switchTab(string $tab): void
     {
@@ -91,12 +116,12 @@ class Reports extends Component
 
     // ── Helpers ───────────────────────────────────────────────────
 
-    private function myProgrammeIds(): \Illuminate\Support\Collection
+    private function myProgrammeIds(): Collection
     {
         return Auth::user()->programmes()->pluck('programmes.id');
     }
 
-    private function myUnitIds(): \Illuminate\Support\Collection
+    private function myUnitIds(): Collection
     {
         return CourseUnit::whereIn('programme_id', $this->myProgrammeIds())->pluck('id');
     }
@@ -108,13 +133,13 @@ class Reports extends Component
         return LectureSession::with(['courseUnit', 'lecturer'])
             ->whereIn('course_unit_id', $this->myUnitIds())
             ->where('coordinator_id', Auth::id())
-            ->when($this->filterAcademicYear, fn($q) => $q->where('academic_year_id', $this->filterAcademicYear))
-            ->when($this->filterSemester,     fn($q) => $q->where('semester_id', $this->filterSemester))
-            ->when($this->filterCourseUnit,   fn($q) => $q->where('course_unit_id', $this->filterCourseUnit))
+            ->when($this->filterAcademicYear, fn ($q) => $q->where('academic_year_id', $this->filterAcademicYear))
+            ->when($this->filterSemester, fn ($q) => $q->where('semester_id', $this->filterSemester))
+            ->when($this->filterCourseUnit, fn ($q) => $q->where('course_unit_id', $this->filterCourseUnit))
             ->withCount([
-                'attendanceRecords as present_count' => fn($q) => $q->whereIn('status', \App\Helpers\Settings::lateCountsAsPresent()
+                'attendanceRecords as present_count' => fn ($q) => $q->whereIn('status', Settings::lateCountsAsPresent()
     ? ['present', 'late'] : ['present']),
-                'attendanceRecords as absent_count'  => fn($q) => $q->where('status', 'absent'),
+                'attendanceRecords as absent_count' => fn ($q) => $q->where('status', 'absent'),
                 'attendanceRecords as total_count',
             ])
             ->orderByDesc('date')
@@ -125,7 +150,7 @@ class Reports extends Component
 
     private function studentAttendanceData()
     {
-        if (!$this->filterCourseUnit || !$this->filterAcademicYear || !$this->filterSemester) {
+        if (! $this->filterCourseUnit || ! $this->filterAcademicYear || ! $this->filterSemester) {
             return collect();
         }
 
@@ -134,13 +159,15 @@ class Reports extends Component
             ->where('academic_year_id', $this->filterAcademicYear)
             ->where('semester_id', $this->filterSemester)
             ->where('status', 'closed')
-            ->when($this->dateFrom, fn($q) => $q->whereDate('date', '>=', $this->dateFrom))
-            ->when($this->dateTo,   fn($q) => $q->whereDate('date', '<=', $this->dateTo))
+            ->when($this->dateFrom, fn ($q) => $q->whereDate('date', '>=', $this->dateFrom))
+            ->when($this->dateTo, fn ($q) => $q->whereDate('date', '<=', $this->dateTo))
             ->pluck('id');
 
         $totalSessions = $sessionIds->count();
 
-        if ($totalSessions === 0) return collect();
+        if ($totalSessions === 0) {
+            return collect();
+        }
 
         // All enrolled students for this unit
         $enrolledStudentIds = Enrollment::where('course_unit_id', $this->filterCourseUnit)
@@ -149,9 +176,8 @@ class Reports extends Component
             ->pluck('student_id');
 
         $students = Student::whereIn('id', $enrolledStudentIds)
-            ->when($this->studentSearch, fn($q) =>
-                $q->where('name', 'like', "%{$this->studentSearch}%")
-                  ->orWhere('registration_number', 'like', "%{$this->studentSearch}%"))
+            ->when($this->studentSearch, fn ($q) => $q->where('name', 'like', "%{$this->studentSearch}%")
+                ->orWhere('registration_number', 'like', "%{$this->studentSearch}%"))
             ->orderBy('name')
             ->get();
 
@@ -161,31 +187,31 @@ class Reports extends Component
             ->get()
             ->groupBy('student_id');
 
-        $results = $students->map(function($student) use ($records, $totalSessions) {
+        $results = $students->map(function ($student) use ($records, $totalSessions) {
             $studentRecords = $records->get($student->id, collect());
 
-            $present = $studentRecords->whereIn('status', \App\Helpers\Settings::lateCountsAsPresent()
+            $present = $studentRecords->whereIn('status', Settings::lateCountsAsPresent()
     ? ['present', 'late'] : ['present'])->count();
-            $absent  = $studentRecords->where('status', 'absent')->count();
-            $late    = $studentRecords->where('status', 'late')->count();
+            $absent = $studentRecords->where('status', 'absent')->count();
+            $late = $studentRecords->where('status', 'late')->count();
             $excused = $studentRecords->where('status', 'excused')->count();
-            $pct     = $totalSessions > 0 ? round(($present / $totalSessions) * 100, 1) : 0;
+            $pct = $totalSessions > 0 ? round(($present / $totalSessions) * 100, 1) : 0;
 
             return [
-                'id'               => $student->id,
-                'name'             => $student->name,
+                'id' => $student->id,
+                'name' => $student->name,
                 'registration_number' => $student->registration_number,
-                'present'          => $present,
-                'absent'           => $absent,
-                'late'             => $late,
-                'excused'          => $excused,
-                'total_sessions'   => $totalSessions,
-                'percentage'       => $pct,
+                'present' => $present,
+                'absent' => $absent,
+                'late' => $late,
+                'excused' => $excused,
+                'total_sessions' => $totalSessions,
+                'percentage' => $pct,
             ];
         });
 
         // Apply threshold filter
-        return $results->filter(function($row) {
+        return $results->filter(function ($row) {
             return $this->thresholdDirection === 'below'
                 ? $row['percentage'] < $this->thresholdPercent
                 : $row['percentage'] >= $this->thresholdPercent;
@@ -202,16 +228,16 @@ class Reports extends Component
             ->whereIn('id', $unitIds)
             ->where('is_active', true)
             ->get()
-            ->map(function($unit) {
+            ->map(function ($unit) {
                 $sessionsQuery = LectureSession::where('course_unit_id', $unit->id)
                     ->where('coordinator_id', Auth::id())
-                    ->when($this->filterAcademicYear, fn($q) => $q->where('academic_year_id', $this->filterAcademicYear))
-                    ->when($this->filterSemester,     fn($q) => $q->where('semester_id', $this->filterSemester));
+                    ->when($this->filterAcademicYear, fn ($q) => $q->where('academic_year_id', $this->filterAcademicYear))
+                    ->when($this->filterSemester, fn ($q) => $q->where('semester_id', $this->filterSemester));
 
-                $totalSessions  = (clone $sessionsQuery)->count();
+                $totalSessions = (clone $sessionsQuery)->count();
                 $closedSessions = (clone $sessionsQuery)->where('status', 'closed')->count();
-                $openSessions   = (clone $sessionsQuery)->where('status', 'open')->count();
-                $lastSession    = (clone $sessionsQuery)->latest('date')->first();
+                $openSessions = (clone $sessionsQuery)->where('status', 'open')->count();
+                $lastSession = (clone $sessionsQuery)->latest('date')->first();
 
                 // Avg attendance across closed sessions
                 $closedIds = (clone $sessionsQuery)->where('status', 'closed')->pluck('id');
@@ -219,7 +245,7 @@ class Reports extends Component
 
                 if ($closedIds->isNotEmpty()) {
                     $totalPresent = AttendanceRecord::whereIn('lecture_session_id', $closedIds)
-                        ->whereIn('status', \App\Helpers\Settings::lateCountsAsPresent()
+                        ->whereIn('status', Settings::lateCountsAsPresent()
     ? ['present', 'late'] : ['present'])->count();
                     $totalRecords = AttendanceRecord::whereIn('lecture_session_id', $closedIds)->count();
                     $avgAttendance = $totalRecords > 0
@@ -228,21 +254,21 @@ class Reports extends Component
                 }
 
                 $enrolledCount = Enrollment::where('course_unit_id', $unit->id)
-                    ->when($this->filterAcademicYear, fn($q) => $q->where('academic_year_id', $this->filterAcademicYear))
-                    ->when($this->filterSemester,     fn($q) => $q->where('semester_id', $this->filterSemester))
+                    ->when($this->filterAcademicYear, fn ($q) => $q->where('academic_year_id', $this->filterAcademicYear))
+                    ->when($this->filterSemester, fn ($q) => $q->where('semester_id', $this->filterSemester))
                     ->count();
 
                 return [
-                    'id'              => $unit->id,
-                    'name'            => $unit->name,
-                    'code'            => $unit->code,
-                    'programme'       => $unit->programme->code,
-                    'total_sessions'  => $totalSessions,
+                    'id' => $unit->id,
+                    'name' => $unit->name,
+                    'code' => $unit->code,
+                    'programme' => $unit->programme->code,
+                    'total_sessions' => $totalSessions,
                     'closed_sessions' => $closedSessions,
-                    'open_sessions'   => $openSessions,
-                    'enrolled'        => $enrolledCount,
-                    'avg_attendance'  => $avgAttendance,
-                    'last_session'    => $lastSession?->date?->format('d M Y'),
+                    'open_sessions' => $openSessions,
+                    'enrolled' => $enrolledCount,
+                    'avg_attendance' => $avgAttendance,
+                    'last_session' => $lastSession?->date?->format('d M Y'),
                     'no_sessions_yet' => $totalSessions === 0,
                 ];
             })
@@ -250,52 +276,55 @@ class Reports extends Component
             ->values();
     }
 
-    public function exportExcel(string $report): mixed
-{
-    $filters = $this->coordinatorExportFilters($report);
-    $filename = $report . '-' . now()->format('Y-m-d') . '.xlsx';
+    public function exportExcel(string $report): void
+    {
+        $filters = $this->coordinatorExportFilters($report);
 
-    $class = match($report) {
-        'sessions' => \App\Exports\SessionHistoryExport::class,
-        'students' => \App\Exports\CoordinatorStudentExport::class,
-        default    => null,
-    };
+        $class = match ($report) {
+            'sessions' => SessionHistoryExport::class,
+            'students' => CoordinatorStudentExport::class,
+            default => null,
+        };
 
-    if (!$class) return null;
+        if (! $class) {
+            Notification::make()->title('Export not available for this report.')->warning()->send();
 
-    Notification::make()->title('Downloading Excel...')->success()->send();
+            return;
+        }
 
-    return \Maatwebsite\Excel\Facades\Excel::download(new $class($filters), $filename);
-}
+        Notification::make()->title('Downloading Excel...')->success()->send();
 
-private function coordinatorExportFilters(string $report): array
-{
-    return array_filter([
-        'academic_year_id' => $this->filterAcademicYear,
-        'semester_id'      => $this->filterSemester,
-        'course_unit_id'   => $this->filterCourseUnit,
-        'coordinator_id'   => \Illuminate\Support\Facades\Auth::id(),
-        'date_from'        => $this->dateFrom ?: null,
-        'date_to'          => $this->dateTo ?: null,
-        'threshold_percent'   => $this->thresholdPercent,
-        'threshold_direction' => $this->thresholdDirection,
-    ], fn($v) => !is_null($v) && $v !== '');
-}
+        $query = http_build_query(array_filter($filters, fn ($v) => ! is_null($v) && $v !== ''));
+        $this->redirect(route("coordinator.excel.{$report}").'?'.$query);
+    }
 
+    private function coordinatorExportFilters(string $report): array
+    {
+        return [
+            'academic_year_id' => $this->filterAcademicYear,
+            'semester_id' => $this->filterSemester,
+            'course_unit_id' => $this->filterCourseUnit,
+            'coordinator_id' => Auth::id(),
+            'date_from' => $this->dateFrom ?: null,
+            'date_to' => $this->dateTo ?: null,
+            'threshold_percent' => $this->thresholdPercent,
+            'threshold_direction' => $this->thresholdDirection,
+        ];
+    }
 
     // ── Render ────────────────────────────────────────────────────
 
     public function render()
     {
         $academicYears = AcademicYear::orderByDesc('start_date')->get();
-        $myUnits       = CourseUnit::whereIn('id', $this->myUnitIds())
+        $myUnits = CourseUnit::whereIn('id', $this->myUnitIds())
             ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name', 'code']);
 
-        $sessionHistory    = $this->activeTab === 'sessions'  ? $this->sessionHistoryData()    : null;
-        $studentAttendance = $this->activeTab === 'students'  ? $this->studentAttendanceData() : collect();
-        $overviewData      = $this->activeTab === 'overview'  ? $this->programmeOverviewData() : collect();
+        $sessionHistory = $this->activeTab === 'sessions' ? $this->sessionHistoryData() : null;
+        $studentAttendance = $this->activeTab === 'students' ? $this->studentAttendanceData() : collect();
+        $overviewData = $this->activeTab === 'overview' ? $this->programmeOverviewData() : collect();
 
         // For student tab — selected unit's session count
         $selectedUnitSessionCount = 0;

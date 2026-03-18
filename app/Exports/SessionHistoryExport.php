@@ -2,7 +2,6 @@
 
 namespace App\Exports;
 
-use App\Exports\StyledHeadings;
 use App\Models\LectureSession;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -16,7 +15,10 @@ class SessionHistoryExport implements FromCollection, WithHeadings, WithMapping,
 
     public function __construct(private array $filters) {}
 
-    public function title(): string { return 'Session History'; }
+    public function title(): string
+    {
+        return 'Session History';
+    }
 
     public function headings(): array
     {
@@ -30,15 +32,15 @@ class SessionHistoryExport implements FromCollection, WithHeadings, WithMapping,
     public function collection()
     {
         return LectureSession::with(['courseUnit', 'lecturer'])
-            ->when($this->filters['academic_year_id'], fn($q) => $q->where('academic_year_id', $this->filters['academic_year_id']))
-            ->when($this->filters['semester_id'],      fn($q) => $q->where('semester_id', $this->filters['semester_id']))
+            ->when($this->filters['academic_year_id'] ?? null, fn ($q) => $q->where('academic_year_id', $this->filters['academic_year_id'] ?? null))
+            ->when($this->filters['semester_id'] ?? null, fn ($q) => $q->where('semester_id', $this->filters['semester_id'] ?? null))
             ->when(isset($this->filters['course_unit_id']) && $this->filters['course_unit_id'],
-                fn($q) => $q->where('course_unit_id', $this->filters['course_unit_id']))
+                fn ($q) => $q->where('course_unit_id', $this->filters['course_unit_id']))
             ->when(isset($this->filters['coordinator_id']) && $this->filters['coordinator_id'],
-                fn($q) => $q->where('coordinator_id', $this->filters['coordinator_id']))
+                fn ($q) => $q->where('coordinator_id', $this->filters['coordinator_id']))
             ->withCount([
-                'attendanceRecords as present_count' => fn($q) => $q->whereIn('status', ['present', 'late']),
-                'attendanceRecords as absent_count'  => fn($q) => $q->where('status', 'absent'),
+                'attendanceRecords as present_count' => fn ($q) => $q->whereIn('status', ['present', 'late']),
+                'attendanceRecords as absent_count' => fn ($q) => $q->where('status', 'absent'),
                 'attendanceRecords as total_count',
             ])
             ->orderByDesc('date')

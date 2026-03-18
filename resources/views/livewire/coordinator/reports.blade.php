@@ -127,6 +127,15 @@
 
     {{-- TAB: SESSION HISTORY --}}
     @if($activeTab === 'sessions')
+        <div class="flex justify-end">
+            <button wire:click="exportExcel('sessions')"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-zinc-200 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors">
+                <svg class="w-3.5 h-3.5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                Excel
+            </button>
+        </div>
         @if(!$sessionHistory || $sessionHistory->isEmpty())
             <div class="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 px-6 py-16 text-center">
                 <p class="text-sm text-zinc-400 dark:text-zinc-500">No sessions found for the selected filters.</p>
@@ -250,6 +259,15 @@
                     <span class="text-xs text-zinc-400 dark:text-zinc-500">
                         ({{ $selectedUnitSessionCount }} closed session{{ $selectedUnitSessionCount !== 1 ? 's' : '' }})
                     </span>
+                </div>
+                <div class="flex gap-2 ml-auto">
+                    <button wire:click="exportExcel('students')"
+                            class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-zinc-200 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors">
+                        <svg class="w-3.5 h-3.5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        Excel
+                    </button>
                 </div>
             </div>
 
